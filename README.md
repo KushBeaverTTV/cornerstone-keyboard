@@ -21,7 +21,7 @@ Cornerstone Keyboard is a modified version of [FUTO Keyboard](https://keyboard.f
 
 - The PC-side dictation feature (remote speech on a computer) is not in this repository yet.
 - The correction model file is not in the repository (see Build).
-- The agent names in the code (Kimi, Aurora, Prima) are the owner's own. They cannot be changed from settings yet.
+- The agent names in the code are the owner's own, and they cannot be changed from settings yet.
 - Not every part has been tested on a device in this pass. See the pull request for what was and was not run.
 
 ## Build
