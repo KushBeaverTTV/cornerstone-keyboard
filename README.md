@@ -21,7 +21,7 @@ Cornerstone Keyboard is a modified version of [FUTO Keyboard](https://keyboard.f
 
 - The PC-side dictation feature (remote speech on a computer) is not in this repository yet.
 - The correction model file is not in the repository (see Build).
-- The agent names in the code are the owner's own, and they cannot be changed from settings yet.
+- The built-in agent is fixed in the code. It cannot be renamed or pointed at a different agent from settings yet.
 - Not every part has been tested on a device in this pass. See the pull request for what was and was not run.
 
 ## Build
@@ -60,7 +60,13 @@ GIPHY_API_KEY=your-giphy-key
 KLIPY_API_KEY=your-klipy-key
 ```
 
-If the endpoint uses plain `http://`, Android blocks it unless the host is listed in `java/res/xml/network_security_config.xml`. `https://` needs no change. The build refuses an `http://` endpoint whose host is not listed, and tells you why.
+Plain `http://` is blocked by Android unless the host is listed. List your hosts in `CLEARTEXT_HOSTS` (comma-separated, names or IP addresses, no scheme or port) in the same file:
+
+```properties
+CLEARTEXT_HOSTS=192.0.2.10,my-server.local
+```
+
+The build writes that list into a network security config at build time, so no host addresses are stored in the repository. `https://` needs nothing. The build stops with an error if `AGENT_KEY_ENDPOINT` or `MODEL_MIRROR_URL` is `http://` and its host is not in `CLEARTEXT_HOSTS`. The addresses shown are examples from the documentation range.
 
 ### Signing
 

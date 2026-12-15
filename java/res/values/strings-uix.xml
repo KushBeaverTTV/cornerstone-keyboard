@@ -720,7 +720,7 @@ Default is %1$s</string>
     <string name="action_device_title">Device</string>
     <string name="settings_agents_title">AI assistants</string>
     <string name="settings_agents_token_title">Agent token</string>
-    <string name="settings_agents_token_subtitle">Used for Kaori (the Hermes agent on your PC). Never sent to custom endpoints.</string>
+    <string name="settings_agents_token_subtitle">Used for the built-in agent endpoint. Never sent to custom endpoints.</string>
 
     <!-- GIF picker (GIPHY / Klipy) -->
     <string name="action_gif_title">GIFs</string>

@@ -23,7 +23,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  *
  *   $MODEL_MIRROR_URL/models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8/<file>  (build-time injected)
  *
- * (Cleartext HTTP to that host only is permitted via network_security_config.xml;
+ * (Plain http:// works only if the host is listed in CLEARTEXT_HOSTS in local.properties;
  * the mesh itself is encrypted.)
  *
  * Download discipline (same lessons as ModelParakeetAsset's asset seeding):

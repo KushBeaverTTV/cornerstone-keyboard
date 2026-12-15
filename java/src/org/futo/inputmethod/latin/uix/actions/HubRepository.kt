@@ -290,10 +290,10 @@ internal fun agentResultMessage(result: AgentResult, agentName: String): String 
 
 /**
  * Mirror of the build-time gate in build.gradle: a plain-http endpoint is only
- * usable when its host is explicitly allowlisted for cleartext in
- * network_security_config.xml; Android permits https to any host regardless.
- * The Gradle gate fails the build on violation; this predicate documents and
- * unit-tests the same contract. Keep the two in sync.
+ * usable when its host is listed in CLEARTEXT_HOSTS (local.properties); Android
+ * permits https to any host regardless. The Gradle gate fails the build on
+ * violation; this predicate documents and unit-tests the same contract. Keep
+ * the two in sync.
  */
 internal fun isCleartextPairingValid(endpoint: String, allowlistedDomains: Set<String>): Boolean {
     val trimmed = endpoint.trim()
@@ -309,12 +309,15 @@ internal fun isCleartextPairingValid(endpoint: String, allowlistedDomains: Set<S
     }
 }
 
-// Cleartext allowlist mirrored from java/res/xml/network_security_config.xml —
-// keep the two in sync (the Gradle F-5 gate reads the XML at build time; the
-// runtime checks here and in postToAgent can't; AgentHubLogicTest verifies the
-// mirror). These are the PC running hub-bridge/hub_bridge.py, which fronts
-// the Hermes agent: its LAN address and its Tailscale address.
-internal val CLEARTEXT_ALLOWLIST = setOf("192.168.0.223", "100.84.54.112")
+// Cleartext allowlist, from CLEARTEXT_HOSTS in local.properties. The build
+// writes the same hosts into the generated network security config, so this
+// runtime check and Android's own check agree. Empty by default: then only
+// https endpoints can be used.
+internal val CLEARTEXT_ALLOWLIST: Set<String> = parseCleartextHosts(BuildConfig.CLEARTEXT_HOSTS)
+
+/** Parses a comma-separated host list. Blank entries are dropped and hosts are lowercased. */
+internal fun parseCleartextHosts(raw: String): Set<String> =
+    raw.split(',').map { it.trim().lowercase() }.filter { it.isNotEmpty() }.toSet()
 
 /**
  * Save-time validation for a custom agent's endpoint. Blank = shared hub (no

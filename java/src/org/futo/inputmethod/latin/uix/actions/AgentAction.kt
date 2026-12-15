@@ -19,9 +19,8 @@ import org.futo.inputmethod.latin.uix.getSetting
 import org.futo.inputmethod.latin.uix.setSettingBlocking
 import java.util.concurrent.TimeUnit
 
-// Prototype endpoint, reached over plain HTTP inside the encrypted Tailscale
-// mesh (cleartext allowed for this host only, see res/xml/network_security_config.xml).
-// Change here if the endpoint moves. Custom agents default to this; a custom
+// Built-in agent endpoint. If it is plain http://, its host must be listed in
+// CLEARTEXT_HOSTS in local.properties (the build refuses it otherwise). Custom agents default to this; a custom
 // agent may carry its own endpoint URL override — same request contract, but
 // the hub Bearer token is never sent to custom endpoints.
 // Endpoint injected at build time (local.properties, never committed).
@@ -48,20 +47,20 @@ val AGENT_WHOLE_FIELD = SettingsKey(
     default = false
 )
 
-// Built-in roster. Kaori is the one active agent: the Hermes "kaori" profile on
-// the PC, reached through hub-bridge/hub_bridge.py. The bridge routes any
-// unknown id (old "kimi"/"aurora"/"prima" settings, voice aliases) to her too.
+// Built-in roster: one agent. The id is a stable key stored in settings and
+// used by the endpoint; the display name is neutral. Unknown ids fall back to
+// the same display name.
 const val DEFAULT_AGENT_ID = "kaori"
-val AGENT_CHOICES = listOf(DEFAULT_AGENT_ID to "Kaori")
+val AGENT_CHOICES = listOf(DEFAULT_AGENT_ID to "Agent")
 
 // Shared with AgentHub.kt (same package) — the hub reuses the display name,
 // HTTP client, password guard, and POST helper rather than duplicating them.
 internal fun agentDisplayName(id: String): String =
-    AGENT_CHOICES.firstOrNull { it.first == id }?.second ?: "Kaori"
+    AGENT_CHOICES.firstOrNull { it.first == id }?.second ?: "Agent"
 
 // Read timeout must exceed the hub's PC-bridge budget (BRIDGE_TIMEOUT=175s):
-// Aurora/Prima answers spawn a model process on kbp-hq and can legitimately
-// take ~3 minutes. 15s killed every bridge-agent request client-side while the
+// Answers from some agents spawn a model process on the server and can
+// legitimately take ~3 minutes. 15s killed every bridge-agent request client-side while the
 // server was still working (seen on the emulator rig 2026-08-21). callTimeout
 // caps the WHOLE call (connect + send + read) just past the read budget so a
 // stalled connection can't hang a request forever.
