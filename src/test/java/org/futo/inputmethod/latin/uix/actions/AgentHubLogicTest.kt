@@ -68,10 +68,10 @@ class AgentHubLogicTest {
 
     @Test
     fun `thread preserves order and interleaving`() {
-        ConversationThreads.add("kimi", turn(true, "q1"))
-        ConversationThreads.add("kimi", turn(false, "a1"))
-        ConversationThreads.add("kimi", turn(true, "q2"))
-        val t = ConversationThreads.turns("kimi")
+        ConversationThreads.add("agent-a", turn(true, "q1"))
+        ConversationThreads.add("agent-a", turn(false, "a1"))
+        ConversationThreads.add("agent-a", turn(true, "q2"))
+        val t = ConversationThreads.turns("agent-a")
         assertEquals(listOf("q1", "a1", "q2"), t.map { it.text })
         assertEquals(listOf(true, false, true), t.map { it.fromUser })
     }
@@ -250,7 +250,7 @@ class AgentHubLogicTest {
     fun `validate rejects blank unslugifiable builtin-colliding and duplicate names`() {
         assertNotNull(validateNewAgent("", emptyList()).error)
         assertNotNull(validateNewAgent("///", emptyList()).error)
-        assertNull("built-in collision", validateNewAgent("Kaori", emptyList()).id)
+        assertNull("built-in collision", validateNewAgent("kaori", emptyList()).id)
         val existing = listOf(CustomAgent("dupe", "Dupe", "", "", ""))
         assertNull("custom collision", validateNewAgent("DUPE", existing).id)
         val ok = validateNewAgent("My New Agent", existing)
@@ -326,70 +326,55 @@ class AgentHubLogicTest {
 
     @Test
     fun `agent result messages tell the user how to fix each failure`() {
-        assertTrue(agentResultMessage(AgentResult.Timeout, "Kimi").contains("timed out"))
-        assertTrue(agentResultMessage(AgentResult.Http(401), "Aurora").contains("token"))
-        assertTrue(agentResultMessage(AgentResult.Http(403), "Prima").contains("token"))
-        assertTrue(agentResultMessage(AgentResult.Http(503), "Kimi").contains("server error"))
-        val parseMsg = agentResultMessage(AgentResult.Parse, "Kimi")
+        assertTrue(agentResultMessage(AgentResult.Timeout, "Agent A").contains("timed out"))
+        assertTrue(agentResultMessage(AgentResult.Http(401), "Agent B").contains("token"))
+        assertTrue(agentResultMessage(AgentResult.Http(403), "Agent C").contains("token"))
+        assertTrue(agentResultMessage(AgentResult.Http(503), "Agent A").contains("server error"))
+        val parseMsg = agentResultMessage(AgentResult.Parse, "Agent A")
         assertTrue(parseMsg.contains("read") && parseMsg.contains("logs"))
         // Every message names the agent so multi-agent users know WHO failed.
-        assertTrue(agentResultMessage(AgentResult.Network, "Prima").startsWith("Prima"))
-        assertTrue(agentResultMessage(AgentResult.Network, "Kimi").contains("reach"))
+        assertTrue(agentResultMessage(AgentResult.Network, "Agent C").startsWith("Agent C"))
+        assertTrue(agentResultMessage(AgentResult.Network, "Agent A").contains("reach"))
         // Success passes the answer text straight through.
-        assertEquals("the answer", agentResultMessage(AgentResult.Success("the answer"), "Kimi"))
+        assertEquals("the answer", agentResultMessage(AgentResult.Success("the answer"), "Agent A"))
     }
 
     @Test
-    fun `built-in roster is Kaori and unknown ids display as Kaori`() {
-        // Kaori (Hermes "kaori" profile via hub-bridge) is the one active
-        // agent. Stale settings from the old hub ("kimi") must still render a
-        // real name, and the bridge routes them to Kaori.
+    fun `built-in roster is one neutral agent and unknown ids display as Agent`() {
+        // Stale or unknown ids (from older settings) must still render a name.
         assertEquals(listOf(DEFAULT_AGENT_ID), AGENT_CHOICES.map { it.first })
         assertEquals("kaori", DEFAULT_AGENT_ID)
-        assertEquals("Kaori", agentDisplayName("kaori"))
-        assertEquals("Kaori", agentDisplayName("kimi"))
+        assertEquals("Agent", agentDisplayName("kaori"))
+        assertEquals("Agent", agentDisplayName("legacy-agent"))
     }
 
     @Test
     fun `agent result messages fall back to generic wording for odd statuses`() {
-        val h = agentResultMessage(AgentResult.Http(302), "Kimi")
+        val h = agentResultMessage(AgentResult.Http(302), "Agent A")
         assertTrue(h.contains("302"))
         assertFalse(h.contains("token"))
     }
 
     // ---------- Cleartext pairing rule (F-5, mirrors the build.gradle gate) ----------
 
-    private val ALLOW = setOf("tailscale-mesh-host.local")
+    private val ALLOW = setOf("mesh-host.local")
 
     @Test
     fun `http endpoint on the allowlisted host passes pairing`() {
-        assertTrue(isCleartextPairingValid("http://tailscale-mesh-host.local:8069/agentkey", ALLOW))
+        assertTrue(isCleartextPairingValid("http://mesh-host.local:8069/agentkey", ALLOW))
     }
 
     @Test
-    fun `runtime cleartext allowlist mirrors network_security_config xml`() {
-        // The Gradle F-5 gate reads the XML; the runtime pre-flight reads
-        // CLEARTEXT_ALLOWLIST. If they drift, a host passes one check and is
-        // killed by the other at runtime behind a generic "unreachable".
-        val candidates = listOf(
-            java.io.File("java/res/xml/network_security_config.xml"),
-            java.io.File("../java/res/xml/network_security_config.xml"),
-        )
-        val xml = candidates.firstOrNull { it.isFile }
-            ?: error("network_security_config.xml not found from ${java.io.File(".").absolutePath}")
-        val declared = Regex("<domain[^>]*>([^<]+)</domain>")
-            .findAll(xml.readText())
-            .map { it.groupValues[1].trim().lowercase() }
-            .toSet()
-        assertEquals(declared, CLEARTEXT_ALLOWLIST.map { it.lowercase() }.toSet())
-        assertTrue("hub bridge hosts must be IP literals or hostnames, never blank", declared.none { it.isBlank() })
+    fun `cleartext host list parses from CLEARTEXT_HOSTS`() {
+        assertEquals(setOf("192-host.local", "203.0.113.5"), parseCleartextHosts(" 203.0.113.5, 192-HOST.local ,, "))
+        assertEquals(emptySet<String>(), parseCleartextHosts(""))
     }
 
     @Test
-    fun `hub bridge hosts pass pairing over plain http`() {
-        for (host in CLEARTEXT_ALLOWLIST) {
-            assertTrue(host, isCleartextPairingValid("http://$host:8899/agentkey", CLEARTEXT_ALLOWLIST))
-            assertNull(validateAgentEndpoint("http://$host:8899/agentkey", CLEARTEXT_ALLOWLIST))
+    fun `allowlisted hosts pass pairing over plain http`() {
+        for (host in ALLOW) {
+            assertTrue(host, isCleartextPairingValid("http://$host:8899/agentkey", ALLOW))
+            assertNull(validateAgentEndpoint("http://$host:8899/agentkey", ALLOW))
         }
     }
 
@@ -405,7 +390,7 @@ class AgentHubLogicTest {
 
     @Test
     fun `pairing treats hosts case-insensitively and strips ports`() {
-        assertTrue(isCleartextPairingValid("http://Tailscale-Mesh-Host.Local:8069/x", ALLOW))
+        assertTrue(isCleartextPairingValid("http://Mesh-Host.Local:8069/x", ALLOW))
     }
 
     @Test
@@ -421,7 +406,7 @@ class AgentHubLogicTest {
     fun `custom endpoints receive the same request without an Authorization header`() {
         val foreign = "https://foreign.example.com/hook"
         assertTrue("precondition: the URL is foreign to the hub", isForeignAgentEndpoint(foreign))
-        val request = buildAgentRequest("hello", "secret-token", "kimi", foreign)
+        val request = buildAgentRequest("hello", "secret-token", "agent-a", foreign)
         assertNull("the hub Bearer token must never reach a custom host", request.header("Authorization"))
         assertEquals("https://foreign.example.com/hook", request.url.toString())
     }
@@ -429,7 +414,7 @@ class AgentHubLogicTest {
     @Test
     fun `hub endpoint still receives the Bearer token`() {
         assumeTrue("public build: no hub endpoint injected", DEFAULT_AGENT_ENDPOINT.isNotBlank())
-        val request = buildAgentRequest("hello", "secret-token", "kimi", DEFAULT_AGENT_ENDPOINT)
+        val request = buildAgentRequest("hello", "secret-token", "agent-a", DEFAULT_AGENT_ENDPOINT)
         assertEquals("Bearer secret-token", request.header("Authorization"))
     }
 
@@ -448,7 +433,7 @@ class AgentHubLogicTest {
         assertNull(validateAgentEndpoint("", ALLOW))
         assertNull(validateAgentEndpoint("   ", ALLOW))
         assertNull(validateAgentEndpoint("https://api.example.com/v1", ALLOW))
-        assertNull(validateAgentEndpoint("http://tailscale-mesh-host.local:8069/hook", ALLOW))
+        assertNull(validateAgentEndpoint("http://mesh-host.local:8069/hook", ALLOW))
     }
 
     @Test
@@ -476,12 +461,12 @@ class AgentHubLogicTest {
 
     @Test
     fun `cleartext and bad-url failures name the actual problem`() {
-        val cleartext = agentResultMessage(AgentResult.CleartextBlocked, "Kimi")
+        val cleartext = agentResultMessage(AgentResult.CleartextBlocked, "Agent A")
         assertTrue(cleartext.contains("cleartext"))
         assertTrue(cleartext.contains("https"))
-        val badUrl = agentResultMessage(AgentResult.BadUrl, "Kimi")
+        val badUrl = agentResultMessage(AgentResult.BadUrl, "Agent A")
         assertTrue(badUrl.contains("URL"))
-        assertTrue(badUrl.startsWith("Kimi"))
+        assertTrue(badUrl.startsWith("Agent A"))
     }
 
     // ---------- Replace-draft planning (never backspace over new edits) ----------

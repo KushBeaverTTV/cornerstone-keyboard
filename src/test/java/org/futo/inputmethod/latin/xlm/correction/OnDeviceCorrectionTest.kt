@@ -285,13 +285,13 @@ class OnDeviceCorrectionTest {
     fun `diacritics the speaker did not say are surfaced for review`() {
         val result = CorrectionPolicy.decide(
             enabled = true,
-            raw = "kaori sent the report",
-            modelOutput = """{"prediction":"Kāori sent the report.","uncertain":[]}""",
+            raw = "sam sent the report",
+            modelOutput = """{"prediction":"Sām sent the report.","uncertain":[]}""",
             timedOut = false,
             generation = 11L,
             currentGeneration = 11L,
         ) as CorrectionOutcome.Applied
-        assertTrue(result.uncertain.any { "kāori" in it })
+        assertTrue(result.uncertain.any { "sām" in it })
     }
 
     @Test
